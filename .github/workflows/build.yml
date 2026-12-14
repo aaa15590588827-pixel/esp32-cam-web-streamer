@@ -1,0 +1,46 @@
+
+name: Build ESP32-CAM Firmware
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Initialize Arduino CLI
+        run: arduino-cli config init
+
+      - name: Install ESP32 core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.10
+
+      - name: Configure WiFi secrets
+        run: |
+          cp esp32-cam/secrets.h.example esp32-cam/secrets.h
+          sed -i "s/YOUR_2.4GHZ_SSID/${{ secrets.WIFI_SSID }}/" esp32-cam/secrets.h
+          sed -i "s/YOUR_WIFI_PASSWORD/${{ secrets.WIFI_PASSWORD }}/" esp32-cam/secrets.h
+
+      - name: Compile firmware
+        run: |
+          mkdir -p output
+          arduino-cli compile \
+            --fqbn esp32:esp32:esp32cam \
+            --build-property build.flash_freq=40m \
+            --build-property build.flash_mode=dio \
+            --output-dir output \
+            ./esp32-cam
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-cam-firmware
+          path: output/*.bin
